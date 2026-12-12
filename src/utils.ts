@@ -4,6 +4,8 @@
 
 import crypto from 'node:crypto';
 
+import type { AnkiNote } from './types.js';
+
 /**
  * Base91 encoding alphabet (Anki-specific)
  */
@@ -31,10 +33,10 @@ function toBase91(num: bigint): string {
 }
 
 /**
- * Generate GUID for a note based on its fields
+ * Generate GUID for a note based on its fields (1.x formula)
  * Anki uses first 8 bytes of SHA-256 hash converted to base91
  */
-export function generateGuid(...fields: unknown[]): string {
+export function generateLegacyGuid(...fields: unknown[]): string {
   const hashStr = fields.join('__');
 
   // Compute SHA-256 and take first 8 bytes
@@ -49,6 +51,20 @@ export function generateGuid(...fields: unknown[]): string {
 
   // Convert to base91
   return toBase91(hashInt);
+}
+
+/**
+ * Generate GUID for a note from its model id and fields
+ */
+export function generateGuid(modelId: number, fields: string[]): string {
+  return generateLegacyGuid(modelId, ...fields);
+}
+
+/**
+ * Explicit note GUID if given, otherwise a model-aware generated one
+ */
+export function resolveNoteGuid(note: AnkiNote): string {
+  return note.guid ?? generateGuid(note.modelId, note.fields);
 }
 
 /**

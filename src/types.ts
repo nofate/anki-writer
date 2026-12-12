@@ -74,6 +74,7 @@ export interface AnkiDeck {
  * Note data for adding to deck
  */
 export interface AnkiNote {
+  modelId: number;
   fields: string[];
   tags?: string[];
   guid?: string;  // If not provided, will be auto-generated

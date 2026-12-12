@@ -5,6 +5,8 @@ import {
   IdGenerator,
   extractMediaFilenames,
   generateGuid,
+  generateLegacyGuid,
+  resolveNoteGuid,
   generateRequirements
 } from '../src/utils.js';
 
@@ -37,9 +39,20 @@ describe('utils', () => {
     expect(filenames).toEqual(new Set(['one.mp3', 'two.png', 'three.wav']));
   });
 
-  it('generates deterministic GUIDs for note fields', () => {
-    expect(generateGuid('field1', 'field2')).toBe('BE.]Z,b=Wx');
-    expect(generateGuid('hello')).toBe('hZ%+.BW-%^');
+  it('keeps the 1.x GUID formula as generateLegacyGuid', () => {
+    expect(generateLegacyGuid('field1', 'field2')).toBe('BE.]Z,b=Wx');
+    expect(generateLegacyGuid('hello')).toBe('hZ%+.BW-%^');
+  });
+
+  it('generateGuid mixes the model id into the hash', () => {
+    expect(generateGuid(1, ['field1', 'field2'])).toBe(generateLegacyGuid(1, 'field1', 'field2'));
+    expect(generateGuid(1, ['cat', 'кот'])).not.toBe(generateGuid(2, ['cat', 'кот']));
+    expect(generateGuid(1, ['field1', 'field2'])).not.toBe(generateLegacyGuid('field1', 'field2'));
+  });
+
+  it('resolveNoteGuid prefers an explicit guid', () => {
+    expect(resolveNoteGuid({ modelId: 1, fields: ['a'], guid: 'given' })).toBe('given');
+    expect(resolveNoteGuid({ modelId: 1, fields: ['a'] })).toBe(generateGuid(1, ['a']));
   });
 
   it('increments IdGenerator sequentially', () => {

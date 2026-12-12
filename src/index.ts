@@ -58,7 +58,7 @@ export class AnkiPackageWriter {
 
       // Step 4: Add notes to database
       for (const note of this.notes) {
-        this.db.addNote(note, this.model.id, this.deck.id);
+        this.db.addNote(note, this.deck.id);
       }
 
       // Step 5: Export database
@@ -154,5 +154,6 @@ export {
   generateDeckId,
   generateModelId,
   generateGuid,
+  generateLegacyGuid,
   extractMediaFilenames
 } from './utils.js';

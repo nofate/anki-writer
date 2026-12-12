@@ -7,7 +7,7 @@ import initSqlJs, { Database as SqlJsDatabase } from 'sql.js';
 import type { AnkiModel, AnkiDeck, AnkiNote } from './types.js';
 import {
   IdGenerator,
-  generateGuid,
+  resolveNoteGuid,
   timestampSeconds,
   timestampMillis,
   formatTags,
@@ -241,18 +241,18 @@ export class AnkiDatabase {
   /**
    * Add a note to the database
    */
-  addNote(note: AnkiNote, modelId: number, deckId: number): number {
+  addNote(note: AnkiNote, deckId: number): number {
     if (!this.db) throw new Error('Database not initialized');
 
-    const model = this.models.get(modelId);
-    if (!model) throw new Error(`Model ${modelId} not found`);
+    const model = this.models.get(note.modelId);
+    if (!model) throw new Error(`Model ${note.modelId} not found`);
 
     if (note.fields.length !== model.flds.length) {
       throw new Error(`Note has ${note.fields.length} fields, but model expects ${model.flds.length}`);
     }
 
     const noteId = this.idGen.next();
-    const guid = note.guid ?? generateGuid(...note.fields);
+    const guid = resolveNoteGuid(note);
     const tags = formatTags(note.tags ?? []);
     const flds = joinFields(note.fields);
     const sfld = note.fields[model.sortf ?? 0];
@@ -263,7 +263,7 @@ export class AnkiDatabase {
     this.db.run(`
       INSERT INTO notes (id, guid, mid, mod, usn, tags, flds, sfld, csum, flags, data)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `, [noteId, guid, modelId, mod, -1, tags, flds, sfld, csum, 0, '']);
+    `, [noteId, guid, note.modelId, mod, -1, tags, flds, sfld, csum, 0, '']);
 
     // Generate cards for each template
     for (let ord = 0; ord < model.tmpls.length; ord++) {
