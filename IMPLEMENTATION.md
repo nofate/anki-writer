@@ -54,7 +54,9 @@ type MediaResolver = (filename: string) => Promise<NodeJS.ReadableStream>;
 - Compatible with Anki's expectations
 
 **GUID Generation:**
-- SHA-256 hash of fields (first 8 bytes)
+- SHA-256 hash of model id and fields (first 8 bytes); `generateLegacyGuid` keeps the 1.x fields-only formula
+- An explicit `note.guid` overrides the generated one
+- Duplicate GUIDs within a package are rejected before writing
 - Base91 encoding with Anki's alphabet
 - Ensures note deduplication in Anki
 
@@ -87,13 +89,15 @@ anki-writer/
 ## Data Flow
 
 ```
-Input (model, deck, notes, mediaResolver)
+Input (models, deck, notes, mediaResolver)
+  ↓
+[0] Validate models and notes (throws before anything is written)
   ↓
 [1] Initialize sql.js database
   ↓
 [2] Create schema (col, notes, cards, revlog, graves)
   ↓
-[3] Add model and deck to collection
+[3] Add models and deck to collection
   ↓
 [4] Scan notes for media filenames
   ↓
@@ -198,7 +202,7 @@ id, nid, did, ord, mod, usn, type, queue, due, ivl, factor, reps, lapses, left, 
 ### 1. File Output
 ```typescript
 const output = createWriteStream('deck.apkg');
-await createAnkiPackage({ model, deck, notes, mediaResolver, output });
+await createAnkiPackage({ models: [model], deck, notes, mediaResolver, output });
 ```
 
 ### 2. HTTP Response
@@ -251,11 +255,10 @@ const buffer = Buffer.concat(chunks);
 
 ### Possible Additions
 1. **Progress callbacks**: Report progress during generation
-2. **Validation**: Validate model/deck structure before writing
-3. **Cloze support**: Enhanced support for cloze deletion cards
-4. **Media deduplication**: Detect duplicate media files
-5. **Deck merging**: Merge multiple decks into one package
-6. **Import support**: Read and parse .apkg files
+2. **Cloze support**: Enhanced support for cloze deletion cards
+3. **Media deduplication**: Detect duplicate media files
+4. **Deck merging**: Merge multiple decks into one package
+5. **Import support**: Read and parse .apkg files
 
 ### Performance Optimizations
 1. **Worker threads**: Parallel SQLite operations

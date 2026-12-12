@@ -3,7 +3,7 @@
 ## Installation
 
 ```bash
-npm install anki-apkg-writer
+npm install @nofate/anki-writer
 ```
 
 ## 5-Minute Tutorial
@@ -11,7 +11,7 @@ npm install anki-apkg-writer
 ### Step 1: Import the package
 
 ```typescript
-import { createAnkiPackage, generateDeckId, generateModelId } from 'anki-apkg-writer';
+import { createAnkiPackage, generateDeckId, generateModelId } from '@nofate/anki-writer';
 import { createWriteStream, createReadStream } from 'node:fs';
 import path from 'node:path';
 ```
@@ -22,7 +22,7 @@ import path from 'node:path';
 const model = {
   id: generateModelId(),
   name: 'Basic (with audio)',
-  fields: [
+  flds: [
     { name: 'Front', ord: 0 },
     { name: 'Back', ord: 1 },
     { name: 'Audio', ord: 2 }
@@ -61,10 +61,12 @@ const deck = {
 ```typescript
 const notes = [
   {
+    modelId: model.id,
     fields: ['Hello', 'Привет', '[sound:hello.mp3]'],
     tags: ['greetings']
   },
   {
+    modelId: model.id,
     fields: ['Goodbye', 'До свидания', '[sound:goodbye.mp3]'],
     tags: ['greetings']
   }
@@ -98,7 +100,7 @@ const mediaResolver = async (filename) => {
 const output = createWriteStream('my-deck.apkg');
 
 await createAnkiPackage({
-  model,
+  models: [model],
   deck,
   notes,
   mediaResolver,
@@ -111,7 +113,7 @@ console.log('Done! Import my-deck.apkg into Anki');
 ## Complete Example
 
 ```typescript
-import { createAnkiPackage, generateDeckId, generateModelId } from 'anki-apkg-writer';
+import { createAnkiPackage, generateDeckId, generateModelId } from '@nofate/anki-writer';
 import { createWriteStream, createReadStream } from 'node:fs';
 import path from 'node:path';
 
@@ -120,7 +122,7 @@ async function createMyDeck() {
   const model = {
     id: generateModelId(),
     name: 'Basic',
-    fields: [
+    flds: [
       { name: 'Front', ord: 0 },
       { name: 'Back', ord: 1 }
     ],
@@ -143,9 +145,9 @@ async function createMyDeck() {
 
   // Notes
   const notes = [
-    { fields: ['apple', 'яблоко'] },
-    { fields: ['book', 'книга'] },
-    { fields: ['cat', 'кошка'] }
+    { modelId: model.id, fields: ['apple', 'яблоко'] },
+    { modelId: model.id, fields: ['book', 'книга'] },
+    { modelId: model.id, fields: ['cat', 'кошка'] }
   ];
 
   // Media resolver (no media in this example)
@@ -158,7 +160,7 @@ async function createMyDeck() {
 
   // Create
   await createAnkiPackage({
-    model,
+    models: [model],
     deck,
     notes,
     mediaResolver,
@@ -179,7 +181,7 @@ createMyDeck().catch(console.error);
 const model = {
   id: generateModelId(),
   name: 'Basic (and reversed)',
-  fields: [
+  flds: [
     { name: 'Front', ord: 0 },
     { name: 'Back', ord: 1 }
   ],
@@ -206,6 +208,7 @@ const model = {
 ```typescript
 const notes = [
   {
+    modelId: model.id,
     fields: [
       'Apple',
       '<img src="apple.jpg">'
@@ -224,6 +227,7 @@ const mediaResolver = async (filename) => {
 ```typescript
 const notes = [
   {
+    modelId: model.id,
     fields: [
       'Bonjour',
       'Hello',
@@ -245,7 +249,7 @@ app.get('/export', async (req, res) => {
   res.setHeader('Content-Disposition', 'attachment; filename="deck.apkg"');
 
   await createAnkiPackage({
-    model,
+    models: [model],
     deck,
     notes,
     mediaResolver,
@@ -276,7 +280,7 @@ export const handler = async (event) => {
 
   await Promise.all([
     createAnkiPackage({
-      model,
+      models: [model],
       deck,
       notes,
       mediaResolver,
@@ -295,7 +299,7 @@ export const handler = async (event) => {
 Make sure you're using `await` when calling `createAnkiPackage()`.
 
 ### Error: "Model X not found"
-Check that `model.id` matches the ID used when creating notes.
+Check that each note's `modelId` matches the `id` of one of the models in `models`.
 
 ### Media files not working
 - Verify media resolver returns a valid Readable stream
@@ -304,8 +308,27 @@ Check that `model.id` matches the ID used when creating notes.
 
 ### Cards not showing in Anki
 - Verify model has at least one template
-- Check that note fields match model field count
+- Check that note fields match the field count of the note's model
 - Ensure deck ID is valid (use `generateDeckId()`)
+
+## Several Note Models in One Deck
+
+Pass every model in `models` and name each note's model with `modelId`; notes can be interleaved freely:
+
+```typescript
+await createAnkiPackage({
+  models: [basicModel, vocabularyModel],
+  deck,
+  notes: [
+    { modelId: basicModel.id, fields: ['2 + 2', '4'] },
+    { modelId: vocabularyModel.id, fields: ['cat', 'кот', 'The cat sleeps.'] }
+  ],
+  mediaResolver,
+  output
+});
+```
+
+Run `npm run example` for a complete example (`example.ts`). Upgrading from 1.x? See "Migrating from 1.x" in the README.
 
 ## Next Steps
 

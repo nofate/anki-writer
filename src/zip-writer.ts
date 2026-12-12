@@ -3,7 +3,7 @@
  * Uses fflate to create ZIP in streaming manner without disk I/O
  */
 
-import { Zip, ZipDeflate, ZipPassThrough } from 'fflate/browser';
+import { Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 import { once } from 'node:events';
 import { Readable } from 'node:stream';
 

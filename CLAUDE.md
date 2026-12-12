@@ -34,17 +34,18 @@ This generates a test `.apkg` file that can be imported into Anki for verificati
 
 The package generation follows this sequence:
 
-1. **Initialize SQLite database** (in-memory using sql.js)
-2. **Create schema** (col, notes, cards, revlog, graves tables)
-3. **Add model and deck** to collection metadata
-4. **Scan notes** for media references (`[sound:file.mp3]`, `<img src="file.jpg">`)
-5. **Insert notes** into database (with GUID generation)
-6. **Generate cards** for each note × template combination
-7. **Export database** as Uint8Array
-8. **Stream media files** to ZIP (fetched via MediaResolver)
-9. **Add database** to ZIP as `collection.anki2`
-10. **Add media manifest** JSON to ZIP
-11. **Finalize ZIP** and stream to output
+1. **Validate input** (`validatePackageInput`: models, `modelId`s, field counts, GUID uniqueness; throws before anything is opened or written)
+2. **Initialize SQLite database** (in-memory using sql.js)
+3. **Create schema** (col, notes, cards, revlog, graves tables)
+4. **Add models and deck** to collection metadata
+5. **Scan notes** for media references (`[sound:file.mp3]`, `<img src="file.jpg">`)
+6. **Insert notes** into database (with GUID generation)
+7. **Generate cards** for each note × template combination
+8. **Export database** as Uint8Array
+9. **Stream media files** to ZIP (fetched via MediaResolver)
+10. **Add database** to ZIP as `collection.anki2`
+11. **Add media manifest** JSON to ZIP
+12. **Finalize ZIP** and stream to output
 
 ### Module Responsibilities
 
@@ -52,6 +53,7 @@ The package generation follows this sequence:
 - **[utils.ts](utils.ts)**: ID generation, GUID creation (SHA-256 + Base91), media extraction, timestamp utilities
 - **[database.ts](database.ts)**: SQLite schema creation and data insertion using sql.js (in-memory)
 - **[zip-writer.ts](zip-writer.ts)**: Streaming ZIP creation using fflate library
+- **[validation.ts](validation.ts)**: Up-front validation of models and notes
 - **[index.ts](index.ts)**: Main `AnkiPackageWriter` class that orchestrates the flow
 
 ### Key Design Patterns
@@ -62,7 +64,7 @@ The package generation follows this sequence:
 
 **ID Generation**: Uses `IdGenerator` class starting from `Date.now()` and incrementing for sequential, timestamp-based IDs. Deck and model IDs are random in range 2^30 to 2^31.
 
-**GUID Generation**: SHA-256 hash of note fields (first 8 bytes) encoded in Anki's Base91 alphabet for note deduplication.
+**GUID Generation**: SHA-256 hash of the model id and note fields (first 8 bytes) encoded in Anki's Base91 alphabet for note deduplication: `generateGuid(modelId, fields)`. An explicit `note.guid` is used as-is. `generateLegacyGuid(...fields)` is the 1.x formula (model-independent), for keeping GUIDs stable with decks imported from 1.x.
 
 ### Anki .apkg File Structure
 
@@ -139,6 +141,7 @@ const model = {
 ### Adding Media to Notes
 ```typescript
 const note = {
+  modelId: model.id,  // required: which of `models` this note uses
   fields: [
     'Question text',
     '[sound:audio.mp3]',      // Audio
@@ -172,7 +175,7 @@ const output = createWriteStream('deck.apkg');
 // To HTTP response (Express)
 app.get('/export', async (req, res) => {
   res.setHeader('Content-Type', 'application/apkg');
-  await createAnkiPackage({ model, deck, notes, mediaResolver, output: res });
+  await createAnkiPackage({ models: [model], deck, notes, mediaResolver, output: res });
 });
 
 // To S3
@@ -198,4 +201,6 @@ await Promise.all([
 - **No disk I/O** - everything streams through memory
 - **sql.js limitation**: Database built entirely in memory, then exported as Uint8Array
 - **Media files**: Must be provided via MediaResolver, no automatic file discovery
-- **Field count**: Note fields must exactly match model field count
+- **Multiple models**: `models` must be non-empty with unique ids; each note's `modelId` must be one of them. Cloze, `req` filtering and multiple decks are not supported
+- **Field count**: Note fields must exactly match the field count of the note's model
+- **Validation**: `validatePackageInput` (`src/validation.ts`) runs first in `create()`; all errors (unknown `modelId`, wrong field count, duplicate GUIDs) are thrown before `db.init()` and before any byte reaches `output`

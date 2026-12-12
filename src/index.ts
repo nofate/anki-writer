@@ -6,13 +6,14 @@
 import { AnkiDatabase } from './database.js';
 import { ApkgZipWriter, buildMediaManifest } from './zip-writer.js';
 import { extractMediaFilenames } from './utils.js';
+import { validatePackageInput } from './validation.js';
 import type { AnkiModel, AnkiDeck, AnkiNote, MediaResolver } from './types.js';
 
 /**
  * Options for creating Anki package
  */
 export interface CreatePackageOptions {
-  model: AnkiModel;
+  models: AnkiModel[];
   deck: AnkiDeck;
   notes: AnkiNote[];
   mediaResolver: MediaResolver;
@@ -25,14 +26,14 @@ export interface CreatePackageOptions {
 export class AnkiPackageWriter {
   private db: AnkiDatabase;
   private zipWriter: ApkgZipWriter;
-  private model: AnkiModel;
+  private models: AnkiModel[];
   private deck: AnkiDeck;
   private notes: AnkiNote[];
   private mediaResolver: MediaResolver;
   private mediaFiles: Set<string> = new Set<string>();
 
   constructor(options: CreatePackageOptions) {
-    this.model = options.model;
+    this.models = options.models;
     this.deck = options.deck;
     this.notes = options.notes;
     this.mediaResolver = options.mediaResolver;
@@ -45,12 +46,17 @@ export class AnkiPackageWriter {
    * Create the package (main entry point)
    */
   async create(): Promise<void> {
+    // Validate before opening the database or writing anything to output
+    validatePackageInput(this.models, this.notes);
+
     try {
       // Step 1: Initialize database
       await this.db.init();
 
-      // Step 2: Add model and deck
-      this.db.addModel(this.model);
+      // Step 2: Add models and deck
+      for (const model of this.models) {
+        this.db.addModel(model);
+      }
       this.db.addDeck(this.deck);
 
       // Step 3: Add notes and collect media filenames
