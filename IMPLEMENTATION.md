@@ -64,15 +64,18 @@ type MediaResolver = (filename: string) => Promise<NodeJS.ReadableStream>;
 
 ```
 anki-writer/
-├── types.ts          # TypeScript type definitions
-├── utils.ts          # Utility functions (ID gen, GUID, etc.)
-├── database.ts       # SQLite database creation
-├── zip-writer.ts     # Streaming ZIP writer
-├── index.ts          # Main package writer class
-├── example.ts        # Usage examples
-├── package.json      # Dependencies
-├── tsconfig.json     # TypeScript config
-└── README.md         # Documentation
+├── src/
+│   ├── types.ts        # TypeScript type definitions
+│   ├── utils.ts        # Utility functions (ID gen, GUID, etc.)
+│   ├── validation.ts   # Up-front package input validation
+│   ├── database.ts     # SQLite database creation
+│   ├── zip-writer.ts   # Streaming ZIP writer
+│   └── index.ts        # Main package writer class
+├── tests/              # Vitest tests (utils, validation, package)
+├── example.ts          # Usage example (npm run example)
+├── package.json        # Dependencies
+├── tsconfig.json       # TypeScript config
+└── README.md           # Documentation
 ```
 
 ## Dependencies

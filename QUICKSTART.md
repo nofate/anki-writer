@@ -11,7 +11,7 @@ npm install @nofate/anki-writer
 ### Step 1: Import the package
 
 ```typescript
-import { createAnkiPackage, generateDeckId, generateModelId } from '@nofate/anki-writer';
+import { createAnkiPackage } from '@nofate/anki-writer';
 import { createWriteStream, createReadStream } from 'node:fs';
 import path from 'node:path';
 ```
@@ -20,7 +20,8 @@ import path from 'node:path';
 
 ```typescript
 const model = {
-  id: generateModelId(),
+  // Fixed id: generate once with generateModelId(), then hard-code (note GUIDs depend on it)
+  id: 1700000001,
   name: 'Basic (with audio)',
   flds: [
     { name: 'Front', ord: 0 },
@@ -51,7 +52,8 @@ const model = {
 
 ```typescript
 const deck = {
-  id: generateDeckId(),
+  // Fixed id: generate once with generateDeckId(), then hard-code
+  id: 1700000100,
   name: 'My First Deck'
 };
 ```
@@ -113,14 +115,15 @@ console.log('Done! Import my-deck.apkg into Anki');
 ## Complete Example
 
 ```typescript
-import { createAnkiPackage, generateDeckId, generateModelId } from '@nofate/anki-writer';
+import { createAnkiPackage } from '@nofate/anki-writer';
 import { createWriteStream, createReadStream } from 'node:fs';
 import path from 'node:path';
 
 async function createMyDeck() {
   // Model
   const model = {
-    id: generateModelId(),
+    // Fixed id: generate once with generateModelId(), then hard-code (note GUIDs depend on it)
+    id: 1700000002,
     name: 'Basic',
     flds: [
       { name: 'Front', ord: 0 },
@@ -139,7 +142,8 @@ async function createMyDeck() {
 
   // Deck
   const deck = {
-    id: generateDeckId(),
+    // Fixed id: generate once with generateDeckId(), then hard-code
+    id: 1700000100,
     name: 'My Vocabulary'
   };
 
@@ -179,7 +183,8 @@ createMyDeck().catch(console.error);
 
 ```typescript
 const model = {
-  id: generateModelId(),
+  // Fixed id: generate once with generateModelId(), then hard-code (note GUIDs depend on it)
+  id: 1700000003,
   name: 'Basic (and reversed)',
   flds: [
     { name: 'Front', ord: 0 },
@@ -298,8 +303,8 @@ export const handler = async (event) => {
 ### Error: "Database not initialized"
 Make sure you're using `await` when calling `createAnkiPackage()`.
 
-### Error: "Model X not found"
-Check that each note's `modelId` matches the `id` of one of the models in `models`.
+### Error: "Note i: unknown modelId X"
+The error names the note index. Check that that note's `modelId` matches the `id` of one of the models in `models`.
 
 ### Media files not working
 - Verify media resolver returns a valid Readable stream

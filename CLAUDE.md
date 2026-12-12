@@ -97,7 +97,8 @@ The `collection.anki2` SQLite database contains:
 
 ```typescript
 const model = {
-  id: generateModelId(),
+  // Fixed id: generate once with generateModelId(), then hard-code (note GUIDs depend on it)
+  id: 1700000001,
   name: 'Basic',
   flds: [
     { name: 'Front', ord: 0 },

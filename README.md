@@ -23,12 +23,14 @@ npm install @nofate/anki-writer
 ## Quick Start
 
 ```typescript
-import { createAnkiPackage, generateDeckId, generateModelId } from '@nofate/anki-writer';
-import { createWriteStream } from 'node:fs';
+import { createAnkiPackage } from '@nofate/anki-writer';
+import { createReadStream, createWriteStream } from 'node:fs';
+import path from 'node:path';
 
 // Define model (card template)
 const model = {
-  id: generateModelId(),
+  // Fixed id: generate once with generateModelId(), then hard-code (note GUIDs depend on it)
+  id: 1700000001,
   name: 'Basic',
   flds: [
     { name: 'Front', ord: 0 },
@@ -47,7 +49,8 @@ const model = {
 
 // Define deck
 const deck = {
-  id: generateDeckId(),
+  // Fixed id: generate once with generateDeckId(), then hard-code
+  id: 1700000100,
   name: 'My Deck'
 };
 
@@ -58,7 +61,7 @@ const notes = [
 ];
 
 // Media resolver (fetch from any source)
-const mediaResolver = async (filename) => {
+const mediaResolver = async (filename: string) => {
   // Return a Readable stream for the media file
   // Can be from S3, HTTP, filesystem, etc.
   return createReadStream(path.join('media', filename));
@@ -148,7 +151,8 @@ const mediaResolver = async (filename) => {
 
 ```typescript
 const model = {
-  id: generateModelId(),
+  // Fixed id: generate once with generateModelId(), then hard-code (note GUIDs depend on it)
+  id: 1700000002,
   name: 'German Word',
   flds: [
     { name: 'German', ord: 0 },
@@ -178,8 +182,30 @@ const model = {
 One deck can hold notes of several models; notes may be interleaved in any order, and their order is preserved.
 
 ```typescript
-const basic = { id: generateModelId(), name: 'Basic', flds: [/* Front, Back */], tmpls: [/* ... */], css: '' };
-const vocabulary = { id: generateModelId(), name: 'Vocabulary', flds: [/* Word, Translation, Example */], tmpls: [/* ... */], css: '' };
+// Call generateModelId() once, store the number and hard-code it: note GUIDs
+// (and Anki's notetype matching) depend on the model id, so a new id on every
+// run makes Anki import a duplicate deck. Do the same for the deck id.
+const basic = {
+  id: 1700000001,
+  name: 'Basic',
+  flds: [
+    { name: 'Front', ord: 0 },
+    { name: 'Back', ord: 1 }
+  ],
+  tmpls: [{ name: 'Card 1', ord: 0, qfmt: '{{Front}}', afmt: '{{FrontSide}}<hr id=answer>{{Back}}' }],
+  css: ''
+};
+const vocabulary = {
+  id: 1700000002,
+  name: 'Vocabulary',
+  flds: [
+    { name: 'Word', ord: 0 },
+    { name: 'Translation', ord: 1 },
+    { name: 'Example', ord: 2 }
+  ],
+  tmpls: [{ name: 'Card 1', ord: 0, qfmt: '{{Word}}', afmt: '{{FrontSide}}<hr id=answer>{{Translation}}<br>{{Example}}' }],
+  css: ''
+};
 
 await createAnkiPackage({
   models: [basic, vocabulary],
@@ -226,6 +252,7 @@ const notes = [
 - **`model` is now `models`.** Replace `model` with `models: [model]`. The old option is not accepted. `PackageWriterOptions` is removed; use `CreatePackageOptions`.
 - **`note.modelId` is required.** Every note must name its model, e.g. `{ modelId: model.id, fields: [...] }`. Notes of different models can be mixed in one `notes` array.
 - **New GUID formula.** GUIDs now include the model id, so notes of different models with identical fields no longer collapse into one note when imported. `generateGuid(...fields)` became `generateGuid(modelId, fields)`; the old call no longer compiles instead of silently returning a different value.
+- **Keep the model `id` you used in 1.x.** Legacy GUIDs only match existing notes when the notetype id is unchanged.
 - **Keep updating decks imported from 1.x.** Anki matches notes by GUID, so re-importing with the new formula would create duplicates. Pass the old GUID explicitly:
 
   ```typescript
@@ -239,7 +266,7 @@ const notes = [
   ```
 
 - **Duplicate GUIDs now throw.** Anki silently drops all but one of several notes with the same GUID on import, so the writer rejects such packages up front. Give the notes distinct fields or explicit `guid`s.
-- **Validation happens first.** Invalid input (empty `models`, duplicate model ids, unknown `modelId`, wrong field count, duplicate GUIDs) throws before any byte is written to `output`.
+- **Validation happens first.** Invalid input (empty `models`, duplicate model ids, cloze models, unknown `modelId`, wrong field count, duplicate GUIDs) throws before any byte is written to `output`.
 
 Not supported: cloze models (`type: 1`), filtering cards by `req`, multiple decks per package.
 
@@ -262,13 +289,13 @@ Creates an Anki package and streams it to the output.
 
 ### `generateDeckId()`
 
-Generates a random deck ID (between 2^30 and 2^31).
+Generates a random deck ID (between 2^30 and 2^31). Call it once and hard-code the result; a new id on every run is not stable.
 
 **Returns:** `number`
 
 ### `generateModelId()`
 
-Generates a random model ID.
+Generates a random model ID. Call it once, store the number and hard-code it: note GUIDs (and Anki's notetype matching) depend on the model id, so a new id per run makes Anki duplicate the deck on re-import.
 
 **Returns:** `number`
 
@@ -301,7 +328,7 @@ interface AnkiModel {
   flds: AnkiField[];
   tmpls: AnkiTemplate[];
   css: string;
-  type?: number;  // 0 = standard, 1 = cloze
+  type?: number;  // 0 = standard (cloze, 1, is not supported)
   sortf?: number;  // Sort field index
 }
 ```

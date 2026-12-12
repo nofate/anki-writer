@@ -4,11 +4,12 @@
  */
 
 import { createWriteStream } from 'node:fs';
-import { createAnkiPackage, generateDeckId, generateModelId } from './src/index.js';
+import { createAnkiPackage } from './src/index.js';
 import type { AnkiModel, AnkiNote } from './src/index.js';
 
+// Fixed ids: GUIDs depend on the model id, so keep them stable across runs
 const basic: AnkiModel = {
-  id: generateModelId(),
+  id: 1_700_000_001,
   name: 'Basic',
   flds: [
     { name: 'Front', ord: 0 },
@@ -26,7 +27,7 @@ const basic: AnkiModel = {
 };
 
 const vocabulary: AnkiModel = {
-  id: generateModelId(),
+  id: 1_700_000_002,
   name: 'Vocabulary',
   flds: [
     { name: 'Word', ord: 0 },
@@ -50,7 +51,7 @@ const vocabulary: AnkiModel = {
   css: '.card { font-size: 20px; text-align: center; }'
 };
 
-const deck = { id: generateDeckId(), name: 'Multi-model example' };
+const deck = { id: 1_700_000_100, name: 'Multi-model example' };
 
 // Notes of different models can be interleaved freely
 const notes: AnkiNote[] = [
