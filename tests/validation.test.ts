@@ -100,4 +100,22 @@ describe('validatePackageInput', () => {
       )
     ).toThrow(`Note 1: duplicate guid ${generated} (same as note 0)`);
   });
+
+  it('rejects non-array notes', () => {
+    expect(() => validatePackageInput([A], 'x' as unknown as AnkiNote[])).toThrow(
+      'notes must be an array'
+    );
+  });
+
+  it('rejects note fields that are not an array', () => {
+    expect(() =>
+      validatePackageInput([A], [{ modelId: 1, fields: 'ab' } as unknown as AnkiNote])
+    ).toThrow('Note 0: fields must be an array');
+  });
+
+  it('rejects cloze models', () => {
+    expect(() => validatePackageInput([{ ...A, type: 1 }], [])).toThrow(
+      'Model 1: cloze models (type 1) are not supported'
+    );
+  });
 });

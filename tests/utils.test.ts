@@ -74,4 +74,12 @@ describe('utils', () => {
       [2, 'any', [0]]
     ]);
   });
+
+  it('generateGuid rejects 1.x-style calls with a TypeError', () => {
+    const msg =
+      'generateGuid(modelId, fields) expects a number and an array of strings; use generateLegacyGuid(...fields) for the 1.x formula';
+    const old = generateGuid as unknown as (...args: unknown[]) => string;
+    expect(() => old('hello', 'world')).toThrow(new TypeError(msg));
+    expect(() => old('hello')).toThrow(new TypeError(msg));
+  });
 });

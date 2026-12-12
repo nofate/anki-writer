@@ -57,6 +57,11 @@ export function generateLegacyGuid(...fields: unknown[]): string {
  * Generate GUID for a note from its model id and fields
  */
 export function generateGuid(modelId: number, fields: string[]): string {
+  if (typeof modelId !== 'number' || !Array.isArray(fields)) {
+    throw new TypeError(
+      'generateGuid(modelId, fields) expects a number and an array of strings; use generateLegacyGuid(...fields) for the 1.x formula'
+    );
+  }
   return generateLegacyGuid(modelId, ...fields);
 }
 
