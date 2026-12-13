@@ -17,20 +17,22 @@ A modern, streaming TypeScript implementation for generating Anki `.apkg` files 
 ## Installation
 
 ```bash
-npm install anki-apkg-writer
+npm install @nofate/anki-writer
 ```
 
 ## Quick Start
 
 ```typescript
-import { createAnkiPackage, generateDeckId, generateModelId } from 'anki-apkg-writer';
-import { createWriteStream } from 'node:fs';
+import { createAnkiPackage } from '@nofate/anki-writer';
+import { createReadStream, createWriteStream } from 'node:fs';
+import path from 'node:path';
 
 // Define model (card template)
 const model = {
-  id: generateModelId(),
+  // Fixed id: generate once with generateModelId(), then hard-code (note GUIDs depend on it)
+  id: 1700000001,
   name: 'Basic',
-  fields: [
+  flds: [
     { name: 'Front', ord: 0 },
     { name: 'Back', ord: 1 }
   ],
@@ -47,18 +49,19 @@ const model = {
 
 // Define deck
 const deck = {
-  id: generateDeckId(),
+  // Fixed id: generate once with generateDeckId(), then hard-code
+  id: 1700000100,
   name: 'My Deck'
 };
 
 // Define notes
 const notes = [
-  { fields: ['Hello', 'Привет'] },
-  { fields: ['World', 'Мир'] }
+  { modelId: model.id, fields: ['Hello', 'Привет'] },
+  { modelId: model.id, fields: ['World', 'Мир'] }
 ];
 
 // Media resolver (fetch from any source)
-const mediaResolver = async (filename) => {
+const mediaResolver = async (filename: string) => {
   // Return a Readable stream for the media file
   // Can be from S3, HTTP, filesystem, etc.
   return createReadStream(path.join('media', filename));
@@ -66,7 +69,7 @@ const mediaResolver = async (filename) => {
 
 // Create package
 await createAnkiPackage({
-  model,
+  models: [model],
   deck,
   notes,
   mediaResolver,
@@ -79,14 +82,14 @@ await createAnkiPackage({
 ### Stream to HTTP Response (Express)
 
 ```typescript
-import { createAnkiPackage } from 'anki-apkg-writer';
+import { createAnkiPackage } from '@nofate/anki-writer';
 
 app.get('/export', async (req, res) => {
   res.setHeader('Content-Type', 'application/apkg');
   res.setHeader('Content-Disposition', 'attachment; filename="deck.apkg"');
 
   await createAnkiPackage({
-    model,
+    models: [model],
     deck,
     notes,
     mediaResolver,
@@ -116,7 +119,7 @@ const upload = new Upload({
 
 await Promise.all([
   createAnkiPackage({
-    model,
+    models: [model],
     deck,
     notes,
     mediaResolver,
@@ -148,9 +151,10 @@ const mediaResolver = async (filename) => {
 
 ```typescript
 const model = {
-  id: generateModelId(),
+  // Fixed id: generate once with generateModelId(), then hard-code (note GUIDs depend on it)
+  id: 1700000002,
   name: 'German Word',
-  fields: [
+  flds: [
     { name: 'German', ord: 0 },
     { name: 'English', ord: 1 },
     { name: 'Audio', ord: 2 }
@@ -173,11 +177,57 @@ const model = {
 };
 ```
 
+### Multiple Note Models
+
+One deck can hold notes of several models; notes may be interleaved in any order, and their order is preserved.
+
+```typescript
+// Call generateModelId() once, store the number and hard-code it: note GUIDs
+// (and Anki's notetype matching) depend on the model id, so a new id on every
+// run makes Anki import a duplicate deck. Do the same for the deck id.
+const basic = {
+  id: 1700000001,
+  name: 'Basic',
+  flds: [
+    { name: 'Front', ord: 0 },
+    { name: 'Back', ord: 1 }
+  ],
+  tmpls: [{ name: 'Card 1', ord: 0, qfmt: '{{Front}}', afmt: '{{FrontSide}}<hr id=answer>{{Back}}' }],
+  css: ''
+};
+const vocabulary = {
+  id: 1700000002,
+  name: 'Vocabulary',
+  flds: [
+    { name: 'Word', ord: 0 },
+    { name: 'Translation', ord: 1 },
+    { name: 'Example', ord: 2 }
+  ],
+  tmpls: [{ name: 'Card 1', ord: 0, qfmt: '{{Word}}', afmt: '{{FrontSide}}<hr id=answer>{{Translation}}<br>{{Example}}' }],
+  css: ''
+};
+
+await createAnkiPackage({
+  models: [basic, vocabulary],
+  deck,
+  notes: [
+    { modelId: basic.id, fields: ['Capital of France', 'Paris'] },
+    { modelId: vocabulary.id, fields: ['cat', 'кот', 'The cat sleeps.'] },
+    { modelId: basic.id, fields: ['2 + 2', '4'] }
+  ],
+  mediaResolver,
+  output: createWriteStream('deck.apkg')
+});
+```
+
+Each note produces one card per template of its own model. See `example.ts` for a complete runnable version (`npm run example`).
+
 ### Media Files in Notes
 
 ```typescript
 const notes = [
   {
+    modelId: model.id,
     fields: [
       'Hund',
       'dog',
@@ -185,6 +235,7 @@ const notes = [
     ]
   },
   {
+    modelId: model.id,
     fields: [
       'Katze',
       'cat',
@@ -194,6 +245,31 @@ const notes = [
 ];
 ```
 
+## Migrating from 1.x
+
+2.0.0 lets one deck contain several note models. This is a breaking release:
+
+- **`model` is now `models`.** Replace `model` with `models: [model]`. The old option is not accepted. `PackageWriterOptions` is removed; use `CreatePackageOptions`.
+- **`note.modelId` is required.** Every note must name its model, e.g. `{ modelId: model.id, fields: [...] }`. Notes of different models can be mixed in one `notes` array.
+- **New GUID formula.** GUIDs now include the model id, so notes of different models with identical fields no longer collapse into one note when imported. `generateGuid(...fields)` became `generateGuid(modelId, fields)`; the old call no longer compiles instead of silently returning a different value.
+- **Keep the model `id` you used in 1.x.** Legacy GUIDs only match existing notes when the notetype id is unchanged.
+- **Keep updating decks imported from 1.x.** Anki matches notes by GUID, so re-importing with the new formula would create duplicates. Pass the old GUID explicitly:
+
+  ```typescript
+  import { generateLegacyGuid } from '@nofate/anki-writer';
+
+  const notes = words.map((w) => ({
+    modelId: model.id,
+    fields: [w.front, w.back],
+    guid: generateLegacyGuid(w.front, w.back)  // same GUID as 1.x
+  }));
+  ```
+
+- **Duplicate GUIDs now throw.** Anki silently drops all but one of several notes with the same GUID on import, so the writer rejects such packages up front. Give the notes distinct fields or explicit `guid`s.
+- **Validation happens first.** Invalid input (empty `models`, duplicate model ids, cloze models, unknown `modelId`, wrong field count, duplicate GUIDs) throws before any byte is written to `output`.
+
+Not supported: cloze models (`type: 1`), filtering cards by `req`, multiple decks per package.
+
 ## API Reference
 
 ### `createAnkiPackage(options)`
@@ -201,29 +277,37 @@ const notes = [
 Creates an Anki package and streams it to the output.
 
 **Options:**
-- `model: AnkiModel` - Card model definition
+- `models: AnkiModel[]` - Note models used by the deck (at least one; ids must be unique)
 - `deck: AnkiDeck` - Deck configuration
-- `notes: AnkiNote[]` - Array of notes to add
+- `notes: AnkiNote[]` - Array of notes to add; each note names its model via `modelId`
 - `mediaResolver: MediaResolver` - Function to resolve media files
 - `output: NodeJS.WritableStream` - Output stream (file, HTTP response, etc.)
 
 **Returns:** `Promise<void>`
 
+**Throws** (before anything is written to `output`) if `models` is empty, model ids are duplicated, a note's `modelId` is not in `models`, a note's field count differs from its model's, or two notes end up with the same GUID. Errors name the note index, e.g. `Note 0: unknown modelId 999`.
+
 ### `generateDeckId()`
 
-Generates a random deck ID (between 2^30 and 2^31).
+Generates a random deck ID (between 2^30 and 2^31). Call it once and hard-code the result; a new id on every run is not stable.
 
 **Returns:** `number`
 
 ### `generateModelId()`
 
-Generates a random model ID.
+Generates a random model ID. Call it once, store the number and hard-code it: note GUIDs (and Anki's notetype matching) depend on the model id, so a new id per run makes Anki duplicate the deck on re-import.
 
 **Returns:** `number`
 
-### `generateGuid(...fields: any[])`
+### `generateGuid(modelId: number, fields: string[])`
 
-Generates a GUID for a note based on its fields.
+Generates a GUID for a note from its model id and fields. Used automatically when a note has no explicit `guid`.
+
+**Returns:** `string`
+
+### `generateLegacyGuid(...fields: unknown[])`
+
+The 1.x GUID formula (fields only, model not taken into account). Pass its result as `guid` to keep updating decks imported from 1.x. See [Migrating from 1.x](#migrating-from-1x).
 
 **Returns:** `string`
 
@@ -241,10 +325,10 @@ Extracts media filenames from HTML content.
 interface AnkiModel {
   id: number;
   name: string;
-  fields: AnkiField[];
+  flds: AnkiField[];
   tmpls: AnkiTemplate[];
   css: string;
-  type?: number;  // 0 = standard, 1 = cloze
+  type?: number;  // 0 = standard (cloze, 1, is not supported)
   sortf?: number;  // Sort field index
 }
 ```
@@ -287,9 +371,10 @@ interface AnkiDeck {
 
 ```typescript
 interface AnkiNote {
-  fields: string[];
+  modelId: number;  // Must match the id of one of `models`
+  fields: string[];  // Must match the field count of that model
   tags?: string[];
-  guid?: string;
+  guid?: string;  // Used as-is when set; otherwise generateGuid(modelId, fields)
 }
 ```
 
@@ -337,7 +422,7 @@ The `.apkg` file is a ZIP archive containing:
 
 ## Comparison with genanki
 
-| Feature | genanki (Python) | anki-apkg-writer |
+| Feature | genanki (Python) | @nofate/anki-writer |
 |---------|------------------|------------------|
 | Language | Python | TypeScript |
 | Disk Usage | Temporary files | Zero |

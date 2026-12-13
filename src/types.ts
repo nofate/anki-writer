@@ -74,6 +74,7 @@ export interface AnkiDeck {
  * Note data for adding to deck
  */
 export interface AnkiNote {
+  modelId: number;
   fields: string[];
   tags?: string[];
   guid?: string;  // If not provided, will be auto-generated
@@ -142,14 +143,3 @@ export interface DeckConfig {
  * Takes a filename and returns a Readable stream
  */
 export type MediaResolver = (filename: string) => Promise<NodeJS.ReadableStream>;
-
-/**
- * Package writer options
- */
-export interface PackageWriterOptions {
-  model: AnkiModel;
-  deck: AnkiDeck;
-  notes: AnkiNote[];
-  mediaResolver: MediaResolver;
-  output: NodeJS.WritableStream;
-}
